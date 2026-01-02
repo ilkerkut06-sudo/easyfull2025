@@ -692,7 +692,13 @@
                 return { left: x1 + 'px', top: y1 + 'px', width: w + 'px', height: h + 'px' };
             }
         },
-        mounted() { this.connectWS(); this.fetchData(); setInterval(() => this.currentTime = new Date().toLocaleTimeString('tr-TR'), 1000); },
+        mounted() { 
+            this.connectWS(); 
+            this.fetchData(); 
+            this.fetchOcrStatus();
+            setInterval(() => this.currentTime = new Date().toLocaleTimeString('tr-TR'), 1000); 
+            setInterval(() => this.fetchOcrStatus(), 5000); // OCR durumunu 5 saniyede bir güncelle
+        },
         methods: {
             handleCamError(e) { setTimeout(() => { e.target.src = e.target.src.split('?')[0] + "?" + Date.now(); }, 3000); },
             getStatusColor(s) { if(s==='IZINLI') return 'border-l-emerald-500'; if(s==='YASAKLI' || s==='KOTA_DOLU') return 'border-l-red-500'; return 'border-l-yellow-500'; },
