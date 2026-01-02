@@ -701,6 +701,17 @@
         },
         methods: {
             handleCamError(e) { setTimeout(() => { e.target.src = e.target.src.split('?')[0] + "?" + Date.now(); }, 3000); },
+            // OCR Durumu Yükleme
+            async fetchOcrStatus() {
+                try {
+                    const res = await fetch('http://localhost:5001/ocr-status');
+                    if (res.ok) {
+                        this.ocrStatus = await res.json();
+                    }
+                } catch (e) {
+                    // Sessizce geç
+                }
+            },
             getStatusColor(s) { if(s==='IZINLI') return 'border-l-emerald-500'; if(s==='YASAKLI' || s==='KOTA_DOLU') return 'border-l-red-500'; return 'border-l-yellow-500'; },
             getBadgeClass(s) { if(s==='IZINLI') return 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'; if(s==='YASAKLI' || s==='KOTA_DOLU') return 'bg-red-500/20 text-red-400 border border-red-500/30'; return 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30'; },
             getGateBadgeClass(log) { return log.gate_opened ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30' : 'bg-red-500/20 text-red-400 border-red-500/30'; },
