@@ -212,7 +212,7 @@ def get_template():
 
 @app.get("/api/export/residents")
 def export_residents():
-    """Tüm sakinleri CSV olarak dışa aktar"""
+    """Tüm sakinleri Excel olarak dışa aktar (Durum: 1=İzinli, 0=Yasaklı)"""
     try:
         conn = sqlite3.connect(DB_PATH)
         conn.row_factory = sqlite3.Row
@@ -229,21 +229,44 @@ def export_residents():
         """)
         residents = c.fetchall()
         
-        output = io.StringIO()
-        writer = csv.writer(output)
+        # Excel oluştur
+        wb = Workbook()
+        ws = wb.active
+        ws.title = "Sakinler"
         
-        # Header
-        writer.writerow(['Site Adi', 'Blok Adi', 'Daire No', 'Ad Soyad', 'Telefon', 
-                        'Plaka1', 'Durum1', 'Plaka2', 'Durum2', 'Plaka3', 'Durum3', 
-                        'Plaka4', 'Durum4', 'Plaka5', 'Durum5'])
+        # Başlık stilleri
+        header_font = Font(bold=True, color="FFFFFF", size=11)
+        header_fill = PatternFill(start_color="4472C4", end_color="4472C4", fill_type="solid")
+        header_alignment = Alignment(horizontal="center", vertical="center")
+        thin_border = Border(
+            left=Side(style='thin'), right=Side(style='thin'),
+            top=Side(style='thin'), bottom=Side(style='thin')
+        )
         
-        for res in residents:
+        # Başlıklar
+        headers = ['Site Adı', 'Blok Adı', 'Daire No', 'Ad Soyad', 'Telefon', 
+                   'Plaka1', 'Durum1', 'Plaka2', 'Durum2', 'Plaka3', 'Durum3', 
+                   'Plaka4', 'Durum4', 'Plaka5', 'Durum5']
+        
+        for col, header in enumerate(headers, 1):
+            cell = ws.cell(row=1, column=col, value=header)
+            cell.font = header_font
+            cell.fill = header_fill
+            cell.alignment = header_alignment
+            cell.border = thin_border
+        
+        # Veri satırları
+        data_alignment = Alignment(horizontal="center", vertical="center")
+        izinli_fill = PatternFill(start_color="C6EFCE", end_color="C6EFCE", fill_type="solid")
+        yasakli_fill = PatternFill(start_color="FFC7CE", end_color="FFC7CE", fill_type="solid")
+        
+        for row_idx, res in enumerate(residents, 2):
             # Bu sakinin plakalarını çek
             c.execute("SELECT plate, status FROM plates WHERE resident_id=?", (res['id'],))
             plates = c.fetchall()
             
-            # Satır oluştur
-            row = [
+            # Satır verisi
+            row_data = [
                 res['site_name'],
                 res['block_name'],
                 res['flat_number'],
@@ -251,27 +274,43 @@ def export_residents():
                 res['phone'] or ''
             ]
             
-            # Plakaları ekle (max 5)
+            # Plakaları ekle (max 5) - Durum: 1=İzinli, 0=Yasaklı
             for i in range(5):
                 if i < len(plates):
-                    row.append(plates[i]['plate'])
-                    row.append(plates[i]['status'])
+                    row_data.append(plates[i]['plate'])
+                    row_data.append(1 if plates[i]['status'] == 'IZINLI' else 0)
                 else:
-                    row.append('')
-                    row.append('')
+                    row_data.append('')
+                    row_data.append('')
             
-            writer.writerow(row)
+            # Hücrelere yaz
+            for col_idx, value in enumerate(row_data, 1):
+                cell = ws.cell(row=row_idx, column=col_idx, value=value)
+                cell.border = thin_border
+                cell.alignment = data_alignment
+                
+                # Durum hücrelerini renklendir
+                if col_idx in [7, 9, 11, 13, 15] and value != '':
+                    cell.fill = izinli_fill if value == 1 else yasakli_fill
         
         conn.close()
         
+        # Sütun genişlikleri
+        column_widths = [15, 12, 10, 20, 15, 12, 8, 12, 8, 12, 8, 12, 8, 12, 8]
+        for i, width in enumerate(column_widths, 1):
+            ws.column_dimensions[get_column_letter(i)].width = width
+        
+        # Excel'i byte olarak kaydet
+        output = io.BytesIO()
+        wb.save(output)
         output.seek(0)
-        mem = io.BytesIO()
-        mem.write(output.getvalue().encode('utf-8-sig'))
-        mem.seek(0)
         
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        return Response(mem.getvalue(), media_type='text/csv', 
-                       headers={"Content-Disposition": f"attachment; filename=sakinler_export_{timestamp}.csv"})
+        return Response(
+            output.getvalue(), 
+            media_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            headers={"Content-Disposition": f"attachment; filename=sakinler_export_{timestamp}.xlsx"}
+        )
         
     except Exception as e:
         return {"status": "error", "message": str(e)}
