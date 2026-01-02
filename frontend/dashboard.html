@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EVO SECURITY | AI MONITOR</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'], mono: ['JetBrains Mono', 'monospace'] },
+                    colors: {
+                        dark: { 900: '#0f172a', 800: '#1e293b', 700: '#334155' },
+                        brand: { primary: '#6366f1', accent: '#10b981', danger: '#ef4444', warning: '#f59e0b' }
+                    },
+                    boxShadow: {
+                        'neon': '0 0 15px rgba(99, 102, 241, 0.2)',
+                        'glass': '0 8px 32px 0 rgba(0, 0, 0, 0.37)'
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #0B0E14;
+            background-image: radial-gradient(at 0% 0%, rgba(99, 102, 241, 0.15) 0px, transparent 50%),
+                              radial-gradient(at 100% 0%, rgba(16, 185, 129, 0.1) 0px, transparent 50%);
+            color: #E2E8F0;
+            overflow: hidden; 
+        }
+        
+        [v-cloak] { display: none !important; }
+        ::-webkit-scrollbar { width: 5px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+        .glass {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .plate-text { font-family: 'JetBrains Mono', monospace; font-weight: 700; letter-spacing: 1px; }
+        
+        .neo-input {
+            background: rgba(15, 23, 42, 0.8);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: white; padding: 10px 14px; border-radius: 8px; width: 100%;
+            transition: all 0.3s; font-size: 0.9rem;
+        }
+        .neo-input:focus { border-color: #6366f1; box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.2); outline: none; background: rgba(15, 23, 42, 1); }
+        
+        .neo-btn {
+            padding: 10px 20px; border-radius: 8px; font-weight: 600; 
+            text-align: center; transition: all 0.2s; cursor: pointer;
+            text-transform: uppercase; letter-spacing: 0.05em; font-size: 0.75rem;
+        }
+        .btn-primary { background: linear-gradient(135deg, #6366f1, #4f46e5); color: white; box-shadow: 0 4px 15px rgba(99, 102, 241, 0.3); }
+        .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(99, 102, 241, 0.4); }
+        .btn-danger { background: rgba(239, 68, 68, 0.2); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.5); }
+        .btn-danger:hover { background: rgba(239, 68, 68, 0.3); color: white; }
+        
+        .camera-feed { width: 100%; height: 100%; object-fit: fill; transform: translateZ(0); }
+
+        /* Liste Animasyonları */
+        .list-enter-active, .list-leave-active { transition: all 0.5s cubic-bezier(0.55, 0, 0.1, 1); }
+        .list-enter-from, .list-leave-to { opacity: 0; transform: translateX(-30px); }
+        
+        .slide-up-enter-active { transition: all 0.4s ease-out; }
+        .slide-up-leave-active { transition: all 0.4s ease-in; position: absolute; width: 100%; }
+        .slide-up-enter-from { opacity: 0; transform: translateY(100%); }
+        .slide-up-leave-to { opacity: 0; transform: translateY(-100%); }
+        
+        @keyframes flash-red {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+            50% { box-shadow: 0 0 50px 15px rgba(239, 68, 68, 0.4); }
+        }
+        .alarm-active { animation: flash-red 1.5s infinite; border: 1px solid #ef4444; }
+    </style>
+</head>
+<body class="h-screen flex text-sm font-sans">
+
+<div id="app" class="w-full h-full flex overflow-hidden relative" v-cloak>
+
+    <aside class="w-64 glass flex flex-col z-20 border-r border-white/5 flex-shrink-0">
+        <div class="h-20 flex items-center px-6 border-b border-white/5">
+            <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center font-bold text-white mr-3 shadow-neon">E</div>
+            <div>
+                <h1 class="font-bold text-white text-lg tracking-wide">EVO SMART</h1>
+                <p class="text-[10px] text-indigo-400 tracking-widest font-mono uppercase">V67 STABLE</p>
+            </div>
+        </div>
+
+        <nav class="flex-1 p-4 space-y-2 mt-2 overflow-y-auto">
+            <button v-for="tab in tabs" :key="tab.id" @click="switchTab(tab.id)"
+                :class="currentTab === tab.id ? 'bg-indigo-600/20 text-indigo-300 border-indigo-500/50 shadow-neon' : 'text-gray-400 hover:bg-white/5 border-transparent'"
+                class="w-full flex items-center gap-3 px-4 py-3 rounded-xl border transition-all duration-200 group">
+                <i :class="tab.icon + ' w-5 group-hover:scale-110 transition-transform'"></i> 
+                <span class="font-medium">{{ tab.name }}</span>
+            </button>
+            <!-- Tabela Butonu -->
+            <a href="/tabela" target="_blank" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl border border-transparent text-gray-400 hover:bg-white/5 transition-all duration-200 group">
+                <i class="fas fa-tv w-5 group-hover:scale-110 transition-transform"></i>
+                <span class="font-medium">Tabela</span>
+                <i class="fas fa-external-link-alt text-xs ml-auto opacity-50"></i>
+            </a>
+        </nav>
+
+        <div class="p-4 border-t border-white/5">
+            <div class="bg-black/30 rounded-lg p-3 flex items-center justify-between border border-white/5">
+                <div class="flex items-center gap-2">
+                    <div class="w-2 h-2 rounded-full" :class="connected ? 'bg-emerald-500 animate-pulse' : 'bg-red-500'"></div>
+                    <span class="text-xs font-mono text-gray-300">{{ connected ? 'ONLINE' : 'OFFLINE' }}</span>
+                </div>
+                <i class="fas fa-server text-gray-600 text-xs"></i>
+            </div>
+        </div>
+    </aside>
+
+    <main class="flex-1 flex flex-col min-w-0 bg-black/20 relative h-full">
+        
+        <header class="h-16 flex items-center px-8 justify-between flex-shrink-0 border-b border-white/5 bg-dark-900/50 backdrop-blur-sm">
+            <div>
+                <h2 class="text-xl font-bold text-white tracking-tight">{{ pageTitle }}</h2>
+                <p class="text-xs text-gray-500 mt-0.5">{{ currentTime }}</p>
+            </div>
+            <div class="flex items-center gap-4">
+                <div class="flex gap-2 bg-black/30 p-1.5 rounded-lg border border-white/5">
+                    <div class="px-2 py-1 rounded text-[9px] font-bold flex items-center gap-1"
+                         :class="settings.ocr_engine==='paddleocr'?'bg-orange-500/20 text-orange-400':'bg-cyan-500/20 text-cyan-400'">
+                        <i class="fas fa-eye"></i> {{ settings.ocr_engine==='paddleocr'?'PADDLE':'EASY' }}
+                    </div>
+                    <div class="px-2 py-1 rounded text-[9px] font-bold flex items-center gap-1"
+                         :class="settings.mode==='high'?'bg-red-500/20 text-red-400':settings.mode==='medium'?'bg-indigo-500/20 text-indigo-400':'bg-green-500/20 text-green-400'">
+                        <i class="fas fa-tachometer-alt"></i> {{ settings.mode==='high'?'TURBO':settings.mode==='medium'?'NORMAL':'EKO' }}
+                    </div>
+                    <div class="px-2 py-1 rounded bg-white/5 text-[9px] text-gray-300 flex items-center gap-1">
+                        <i class="fas fa-microchip text-blue-400"></i> <span class="font-mono">{{ sysStats.cpu }}%</span>
+                    </div>
+                    <div class="px-3 py-1.5 rounded bg-white/5 text-[10px] text-gray-300 flex items-center gap-2">
+                        <i class="fas fa-memory text-purple-400"></i> <span class="font-mono">{{ sysStats.ram }}%</span>
+                    </div>
+                </div>
+                <div class="w-9 h-9 rounded-full bg-gradient-to-tr from-gray-800 to-gray-700 border border-white/10 flex items-center justify-center shadow-lg cursor-pointer hover:border-white/30 transition">
+                    <i class="fas fa-user text-xs text-gray-300"></i>
+                </div>
+            </div>
+        </header>
+
+        <div class="flex-1 overflow-hidden p-4 flex flex-col min-h-0 relative">
+            
+            <div v-if="currentTab === 'dashboard'" class="flex flex-col flex-1 gap-3 min-h-0 pb-16">
+                
+                <div class="grid grid-cols-4 gap-4 shrink-0 h-24">
+                    <div class="glass rounded-xl p-4 relative overflow-hidden border-l-2 border-blue-500 flex items-center justify-between">
+                        <div><p class="text-gray-400 text-[10px] font-bold uppercase tracking-widest mb-1">Toplam</p><h3 class="text-3xl font-black text-white">{{ logs.length }}</h3></div>
+                        <div class="w-10 h-10 bg-blue-500/10 rounded flex items-center justify-center text-blue-400"><i class="fas fa-car text-lg"></i></div>
+                    </div>
+                    <div class="glass rounded-xl p-4 relative overflow-hidden border-l-2 border-emerald-500 flex items-center justify-between">
+                        <div><p class="text-gray-400 text-[10px] font-bold uppercase tracking-widest mb-1">İzinli</p><h3 class="text-3xl font-black text-emerald-400">{{ allowedCount }}</h3></div>
+                        <div class="w-10 h-10 bg-emerald-500/10 rounded flex items-center justify-center text-emerald-400"><i class="fas fa-check-circle text-lg"></i></div>
+                    </div>
+                    <div class="glass rounded-xl p-4 relative overflow-hidden border-l-2 border-yellow-500 flex items-center justify-between">
+                        <div><p class="text-gray-400 text-[10px] font-bold uppercase tracking-widest mb-1">Misafir</p><h3 class="text-3xl font-black text-yellow-400">{{ guestCount }}</h3></div>
+                        <div class="w-10 h-10 bg-yellow-500/10 rounded flex items-center justify-center text-yellow-400"><i class="fas fa-user-clock text-lg"></i></div>
+                    </div>
+                    <div class="glass rounded-xl p-4 relative overflow-hidden border-l-2 border-red-500 flex items-center justify-between">
+                        <div><p class="text-gray-400 text-[10px] font-bold uppercase tracking-widest mb-1">Yasaklı</p><h3 class="text-3xl font-black text-red-500">{{ bannedCount }}</h3></div>
+                        <div class="w-10 h-10 bg-red-500/10 rounded flex items-center justify-center text-red-400"><i class="fas fa-ban text-lg"></i></div>
+                    </div>
+                </div>
+
+                <div class="flex-1 flex gap-4 min-h-0">
+                    <!-- Dinamik Kamera Grid -->
+                    <div class="flex-[3] h-full" :class="cameraGridClass">
+                        <div v-for="i in 4" :key="i" 
+                             v-show="shouldShowCamera(i)"
+                             class="bg-black rounded-xl border border-white/10 relative overflow-hidden group shadow-lg"
+                             :class="getCameraItemClass(i)">
+                            <div class="absolute top-3 left-3 z-10 px-2 py-1 bg-black/60 backdrop-blur rounded border border-white/10 flex items-center gap-2">
+                                <div class="w-1.5 h-1.5 rounded-full animate-pulse" :class="isCameraActive(i) ? 'bg-green-500' : 'bg-red-500'"></div>
+                                <span class="text-[10px] font-bold text-white tracking-wider">{{ getCameraName(i) }}</span>
+                            </div>
+                            <img :id="'cam'+i" :src="'http://localhost:5001/video_feed/CAM-0'+i" class="camera-feed opacity-90 group-hover:opacity-100 transition duration-500" @error="handleCamError">
+                        </div>
+                    </div>
+
+                    <div class="flex-1 glass rounded-xl flex flex-col overflow-hidden border border-white/10">
+                        <div class="p-3 border-b border-white/10 bg-black/20 flex justify-between items-center shrink-0">
+                            <span class="text-xs font-bold text-gray-300 uppercase tracking-wider">CANLI AKIŞ</span>
+                            <button @click="logs=[]" class="text-gray-500 hover:text-white transition"><i class="fas fa-trash-alt text-xs"></i></button>
+                        </div>
+                        <div class="flex-1 overflow-y-auto p-2 space-y-2 custom-scroll relative">
+                            <transition-group name="list">
+                                <div v-for="log in logs" :key="log.id || (log.plate + log.time)" 
+                                     @click="showDetails(log)"
+                                     class="p-2 rounded-lg border border-white/5 bg-[#151B28] hover:bg-[#1e293b] cursor-pointer transition-all group relative overflow-hidden">
+                                     
+                                    <div class="absolute left-0 top-0 bottom-0 w-1" :class="getStatusColor(log.status)"></div>
+                                    <div class="flex gap-2 pl-2">
+                                        <!-- Küçük Plaka Görüntüsü -->
+                                        <div class="w-14 h-10 rounded overflow-hidden bg-black/50 flex-shrink-0 border border-white/10">
+                                            <img v-if="log.image_path" :src="log.image_path" class="w-full h-full object-cover" @error="$event.target.style.display='none'">
+                                            <div v-else class="w-full h-full flex items-center justify-center text-gray-700">
+                                                <i class="fas fa-car text-xs"></i>
+                                            </div>
+                                        </div>
+                                        <!-- Plaka Bilgileri -->
+                                        <div class="flex-1 min-w-0">
+                                            <div class="flex justify-between items-center">
+                                                <span class="text-xs font-bold text-white plate-text">{{ log.plate }}</span>
+                                                <span class="text-[8px] font-bold px-1 py-0.5 rounded" :class="getBadgeClass(log.status)">{{ log.status }}</span>
+                                            </div>
+                                            <div class="flex items-center justify-between mt-0.5">
+                                                <span class="text-[9px] text-gray-500 truncate max-w-[80px]">{{ log.owner || 'Tanımsız' }}</span>
+                                                <span class="text-[8px] text-gray-600 font-mono">{{ (log.timestamp || log.time).split(' ')[1] }}</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </transition-group>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div v-else class="flex-1 overflow-y-auto">
+                
+                <div v-if="currentTab === 'sites'" class="p-2 flex flex-col gap-6">
+                    <div class="glass p-6 rounded-xl"><h3 class="text-lg font-bold text-white mb-4 border-b border-white/10 pb-2">Site Ekle</h3><div class="flex gap-4 max-w-md"><input v-model="newSiteName" class="neo-input" placeholder="Site Adı"><button @click="addSite" class="neo-btn btn-primary whitespace-nowrap">{{ editingSiteId ? 'GÜNCELLE' : 'EKLE' }}</button><button v-if="editingSiteId" @click="cancelEditSite" class="neo-btn bg-gray-700">İPTAL</button></div></div>
+                    <div class="grid grid-cols-2 gap-6"><div v-for="site in sites" :key="site.id" class="glass p-5 rounded-xl"><div class="flex justify-between items-center mb-4"><div class="flex items-center gap-3"><h4 class="text-white font-bold text-lg">{{ site.name }}</h4><button @click="startEditSite(site)" class="text-blue-400 hover:text-white text-xs"><i class="fas fa-pen"></i></button></div><button @click="deleteSite(site.id)" class="btn-danger px-2 py-1 rounded text-xs"><i class="fas fa-trash"></i></button></div><div class="flex gap-2 mb-4 p-3 bg-black/20 rounded-lg"><input v-model="newBlockName[site.id]" class="neo-input text-xs py-1" placeholder="Blok"><input v-model="newBlockCount[site.id]" type="number" class="neo-input text-xs py-1 w-24" placeholder="Daire"><button @click="saveBlock(site.id)" class="btn-primary px-3 py-1 rounded text-xs">{{ editingBlockIds[site.id] ? 'OK' : '+' }}</button><button v-if="editingBlockIds[site.id]" @click="cancelEditBlock(site.id)" class="text-gray-500 hover:text-white"><i class="fas fa-times"></i></button></div><div class="flex flex-wrap gap-2"><div v-for="block in site.blocks" :key="block.id" class="bg-[#1e293b] px-3 py-2 rounded-lg text-center border border-white/5 group relative"><div class="text-white font-bold text-sm">{{ block.name }}</div><div class="text-[10px] text-gray-500">{{ block.flat_count }} Daire</div><button @click="startEditBlock(block, site.id)" class="absolute top-1 right-1 text-blue-400 opacity-0 group-hover:opacity-100 text-[10px]"><i class="fas fa-pen"></i></button></div></div></div></div>
+                </div>
+
+                <div v-if="currentTab === 'plates'" class="grid grid-cols-12 gap-4 p-2">
+                    <div class="col-span-4 glass p-4 rounded-xl h-fit"><h3 class="text-lg font-bold text-white mb-4 border-b border-white/10 pb-2">{{ editingId ? 'Düzenle' : 'Yeni Kayıt' }}</h3><div class="space-y-3"><div class="grid grid-cols-2 gap-2"><select v-model="selectedSite" class="neo-input bg-[#151B28] text-xs py-1"><option :value="null">Site</option><option v-for="s in sites" :value="s">{{ s.name }}</option></select><select v-if="selectedSite" v-model="selectedBlock" class="neo-input bg-[#151B28] text-xs py-1"><option :value="null">Blok</option><option v-for="b in selectedSite.blocks" :value="b">{{ b.name }}</option></select></div><select v-if="selectedBlock" v-model="resFlat" class="neo-input bg-[#151B28] py-1"><option :value="null">Daire</option><option v-for="n in selectedBlock.flat_count" :value="n">{{ n }}</option></select><input v-model="resName" class="neo-input py-1" placeholder="Ad Soyad"><input v-model="resPhone" class="neo-input py-1" placeholder="Telefon"><div class="bg-black/20 p-2 rounded-lg border border-white/5"><label class="text-[10px] text-gray-400 block mb-1 uppercase font-bold">Plakalar</label><div v-for="(p, idx) in resPlates" :key="idx" class="flex gap-2 mb-1"><input v-model="p.plate" class="neo-input uppercase plate-font py-0.5 text-sm" placeholder="34ABC123"><select v-model="p.status" class="neo-input w-24 bg-[#151B28] text-[10px] py-0.5"><option value="IZINLI">İzinli</option><option value="YASAKLI">Yasaklı</option></select></div><button @click="addPlateInput" v-if="resPlates.length < 5" class="text-[10px] text-indigo-400 hover:text-indigo-300">+ Plaka</button></div><div class="flex gap-2 mt-3"><button @click="saveResident" class="neo-btn btn-primary flex-1 py-1.5 text-sm">KAYDET</button><button v-if="editingId" @click="cancelEdit" class="neo-btn bg-gray-700 text-white flex-1 py-1.5 text-sm">İPTAL</button></div></div></div>
+                    <div class="col-span-8 glass p-4 rounded-xl flex flex-col h-[80vh]">
+                        <div class="mb-3">
+                            <h3 class="text-lg font-bold text-white mb-2">Sakin Listesi</h3>
+                            <!-- Gelişmiş Filtreler -->
+                            <div class="grid grid-cols-4 gap-2">
+                                <select v-model="filterSite" class="neo-input bg-[#151B28] text-xs py-1">
+                                    <option value="">Tüm Siteler</option>
+                                    <option v-for="s in sites" :value="s.name">{{ s.name }}</option>
+                                </select>
+                                <select v-model="filterBlock" class="neo-input bg-[#151B28] text-xs py-1">
+                                    <option value="">Tüm Bloklar</option>
+                                    <option v-for="b in filterBlockOptions" :value="b">{{ b }}</option>
+                                </select>
+                                <input v-model="searchQuery" class="neo-input text-xs py-1" placeholder="İsim, Telefon, Plaka...">
+                                <button @click="clearFilters" class="neo-btn bg-gray-700 text-white text-xs py-1">
+                                    <i class="fas fa-times mr-1"></i>Temizle
+                                </button>
+                            </div>
+                            <div class="flex justify-between items-center mt-2">
+                                <span class="text-[10px] text-gray-500">{{ filteredResidents.length }} kayıt bulundu</span>
+                                <div class="flex gap-1">
+                                    <button @click="filterStatus=''" class="px-2 py-0.5 rounded text-[9px]" :class="filterStatus===''?'bg-indigo-600 text-white':'bg-white/5 text-gray-400'">Tümü</button>
+                                    <button @click="filterStatus='IZINLI'" class="px-2 py-0.5 rounded text-[9px]" :class="filterStatus==='IZINLI'?'bg-emerald-600 text-white':'bg-white/5 text-gray-400'">İzinli</button>
+                                    <button @click="filterStatus='YASAKLI'" class="px-2 py-0.5 rounded text-[9px]" :class="filterStatus==='YASAKLI'?'bg-red-600 text-white':'bg-white/5 text-gray-400'">Yasaklı</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex-1 overflow-y-auto space-y-2 custom-scroll pr-2">
+                            <div v-for="res in filteredResidents" :key="res.id" class="bg-white/5 p-3 rounded-xl flex justify-between items-center border border-white/5 hover:border-indigo-500/30 transition">
+                                <div class="flex-1 min-w-0">
+                                    <div class="font-bold text-white text-sm mb-0.5">{{ res.site_name }} {{ res.block_name }} <span class="text-gray-500 mx-1">|</span> D:{{ res.flat_number }}</div>
+                                    <div class="text-xs text-gray-400 mb-1">{{ res.name }} <span class="text-gray-600">•</span> {{ res.phone }}</div>
+                                    <div class="flex flex-wrap gap-1">
+                                        <span v-for="p in res.plates" class="text-[9px] px-1.5 py-0.5 rounded font-mono border font-bold" :class="p.status === 'YASAKLI' ? 'bg-red-500/10 text-red-400 border-red-500/30' : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'">{{ p.plate }}</span>
+                                    </div>
+                                </div>
+                                <div class="flex gap-2 ml-2">
+                                    <button @click="startEdit(res)" class="text-blue-400 hover:text-white"><i class="fas fa-edit"></i></button>
+                                    <button @click="deleteResident(res.id)" class="text-red-500 hover:text-white"><i class="fas fa-trash"></i></button>
+                                </div>
+                            </div>
+                            <div v-if="filteredResidents.length === 0" class="text-center text-gray-500 py-8">
+                                <i class="fas fa-search text-3xl mb-2"></i>
+                                <p class="text-sm">Kayıt bulunamadı</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div v-if="currentTab === 'devices'" class="w-full max-w-5xl grid grid-cols-2 gap-8 p-2">
+                    <div class="glass p-6 rounded-xl"><h3 class="text-lg font-bold text-white mb-6 flex items-center gap-2"><i class="fas fa-door-closed text-blue-400"></i> Kapı Yönetimi</h3><div class="space-y-4 mb-6"><input v-model="gateName" class="neo-input" placeholder="Kapı Adı"><div class="grid grid-cols-2 gap-4"><input v-model="gateIp" class="neo-input" placeholder="IP:Port"><input v-model="gateEndpoint" class="neo-input" placeholder="/open"></div><div class="flex gap-2"><button @click="saveGate" class="neo-btn btn-primary flex-1">{{ editingGateId ? 'GÜNCELLE' : 'KAYDET' }}</button><button v-if="editingGateId" @click="cancelEditGate" class="neo-btn bg-gray-700 text-white">İPTAL</button></div></div><div class="space-y-2"><div v-for="g in gates" class="bg-white/5 p-3 rounded-lg flex justify-between items-center border border-white/5"><div class="text-sm text-gray-300"><span class="font-bold text-white">{{ g.name }}</span> <span class="text-xs text-gray-500 ml-2">{{ g.ip_address }}</span></div><div class="flex gap-2"><button @click="startEditGate(g)" class="text-blue-400 hover:text-white text-xs"><i class="fas fa-pen"></i></button><button @click="deleteGate(g.id)" class="text-red-400 hover:text-white"><i class="fas fa-trash"></i></button></div></div></div></div>
+                    <div class="glass p-6 rounded-xl"><h3 class="text-lg font-bold text-white mb-6 flex items-center gap-2"><i class="fas fa-video text-emerald-400"></i> Kamera Yönetimi</h3><div class="space-y-4 mb-6"><input v-model="camName" class="neo-input" placeholder="Kamera Adı"><div class="flex gap-4 text-sm text-gray-300 bg-black/20 p-2 rounded-lg border border-white/5"><label class="flex items-center gap-2 cursor-pointer hover:text-white"><input type="radio" value="WEBCAM" v-model="camType" class="accent-indigo-500"> Webcam</label><label class="flex items-center gap-2 cursor-pointer hover:text-white"><input type="radio" value="RTSP" v-model="camType" class="accent-indigo-500"> RTSP</label></div><input v-model="camSource" class="neo-input" placeholder="ID (0) veya rtsp://"><div v-if="camType==='RTSP'" class="grid grid-cols-2 gap-4"><input v-model="camUser" class="neo-input" placeholder="User"><input v-model="camPass" class="neo-input" placeholder="Pass" type="password"></div><div class="grid grid-cols-3 gap-3"><select v-model="camSlot" class="neo-input bg-[#151B28]"><option :value="null">Slot</option><option v-for="i in 4" :value="i" :disabled="isSlotOccupied(i)">Slot {{i}}</option></select><select v-model="camGateId" class="neo-input bg-[#151B28]"><option :value="null">Kapı</option><option v-for="g in gates" :value="g.id">{{g.name}}</option></select><select v-model="camDirection" class="neo-input bg-[#151B28]"><option value="GIRIS">Giriş</option><option value="CIKIS">Çıkış</option></select></div><div class="flex gap-2"><button @click="saveCamera" class="neo-btn btn-primary flex-1">{{ editingCamId ? 'GÜNCELLE' : 'KAYDET' }}</button><button v-if="editingCamId" @click="cancelEditCam" class="neo-btn bg-gray-700 text-white">İPTAL</button></div></div><div class="space-y-2"><div v-for="c in cameras" class="bg-white/5 p-3 rounded-lg flex justify-between items-center border border-white/5"><div><span class="font-bold text-white text-sm">{{ c.name }}</span> <span class="text-[10px] bg-gray-700 px-1.5 rounded ml-2 text-gray-300">SLOT {{c.slot}}</span><span class="text-[10px] px-1.5 rounded ml-1" :class="c.direction==='CIKIS'?'bg-orange-500/20 text-orange-400':'bg-emerald-500/20 text-emerald-400'">{{ c.direction || 'GİRİŞ' }}</span></div><div class="flex gap-2"><button @click="startEditCam(c)" class="text-blue-400 hover:text-white text-xs"><i class="fas fa-pen"></i></button><button @click="deleteCamera(c.id)" class="text-red-400 hover:text-white text-xs"><i class="fas fa-trash"></i></button></div></div></div></div>
+                </div>
+
+                <div v-if="currentTab === 'settings'" class="p-2">
+                <div class="max-w-6xl mx-auto grid grid-cols-3 gap-3">
+                    <!-- 1. Sütun: Performans & OCR & Kota -->
+                    <div class="space-y-3">
+                        <!-- Performans Modu -->
+                        <div class="glass p-3 rounded-lg">
+                            <h4 class="text-xs font-bold text-white mb-2 flex items-center gap-2"><i class="fas fa-tachometer-alt text-indigo-400"></i> Performans Modu</h4>
+                            <div class="flex bg-black p-1 rounded-lg gap-1 mb-2">
+                                <button @click="saveSettings('low')" class="flex-1 py-1.5 rounded text-[10px] font-bold transition" :class="settings.mode==='low'?'bg-green-600 text-white':'text-gray-400 hover:text-white'">EKO</button>
+                                <button @click="saveSettings('medium')" class="flex-1 py-1.5 rounded text-[10px] font-bold transition" :class="settings.mode==='medium'?'bg-indigo-600 text-white':'text-gray-400 hover:text-white'">NORMAL</button>
+                                <button @click="saveSettings('high')" class="flex-1 py-1.5 rounded text-[10px] font-bold transition" :class="settings.mode==='high'?'bg-red-600 text-white':'text-gray-400 hover:text-white'">TURBO</button>
+                            </div>
+                            <p class="text-[9px] text-gray-500">{{ settings.mode==='low'?'Düşük CPU, yavaş okuma':settings.mode==='medium'?'Dengeli performans':'Maksimum hız, yüksek CPU' }}</p>
+                        </div>
+                        
+                        <!-- OCR Motor -->
+                        <div class="glass p-3 rounded-lg">
+                            <h4 class="text-xs font-bold text-white mb-2 flex items-center gap-2"><i class="fas fa-eye text-cyan-400"></i> OCR Motoru</h4>
+                            <div class="flex gap-2 mb-2">
+                                <button @click="settings.ocr_engine='easyocr'; saveQuotaSettings()" 
+                                        class="flex-1 py-2 rounded text-xs font-bold transition"
+                                        :class="settings.ocr_engine==='easyocr'?'bg-cyan-600 text-white':'bg-white/5 text-gray-400 hover:text-white'">
+                                    <i class="fas fa-check mr-1" v-if="settings.ocr_engine==='easyocr'"></i>EasyOCR
+                                </button>
+                                <button @click="settings.ocr_engine='paddleocr'; saveQuotaSettings()" 
+                                        class="flex-1 py-2 rounded text-xs font-bold transition"
+                                        :class="settings.ocr_engine==='paddleocr'?'bg-orange-600 text-white':'bg-white/5 text-gray-400 hover:text-white'">
+                                    <i class="fas fa-check mr-1" v-if="settings.ocr_engine==='paddleocr'"></i>PaddleOCR
+                                </button>
+                            </div>
+                            <p class="text-[9px] text-gray-500">{{ settings.ocr_engine==='paddleocr' ? '⚡ Hızlı, düşük CPU kullanımı' : '🎯 Yüksek doğruluk, daha fazla CPU' }}</p>
+                        </div>
+                        
+                        <!-- Otopark Kota -->
+                        <div class="glass p-3 rounded-lg">
+                            <div class="flex justify-between items-center mb-2">
+                                <h4 class="text-xs font-bold text-white flex items-center gap-2"><i class="fas fa-parking text-yellow-400"></i> Otopark Kota</h4>
+                                <label class="relative inline-flex items-center cursor-pointer">
+                                    <input type="checkbox" v-model="settings.quota_enabled" @change="saveQuotaSettings" class="sr-only peer">
+                                    <div class="w-9 h-5 bg-gray-700 rounded-full peer peer-checked:bg-emerald-600 peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all"></div>
+                                </label>
+                            </div>
+                            <div v-if="settings.quota_enabled" class="flex items-center gap-2">
+                                <span class="text-[10px] text-gray-400">Daire başı limit:</span>
+                                <input type="number" v-model="settings.quota_limit" min="1" max="10" class="neo-input w-16 text-center py-1 text-sm" @change="saveQuotaSettings">
+                                <span class="text-[10px] text-gray-500">araç</span>
+                            </div>
+                            <p v-else class="text-[9px] text-gray-500">Tüm araçlar girebilir</p>
+                        </div>
+                        
+                        <!-- Veri Yönetimi -->
+                        <div class="glass p-3 rounded-lg">
+                            <h4 class="text-xs font-bold text-white mb-2 flex items-center gap-2"><i class="fas fa-database text-blue-400"></i> Veri Yönetimi</h4>
+                            <div class="grid grid-cols-3 gap-2">
+                                <button @click="downloadBackup" class="p-2 bg-white/5 rounded text-center hover:bg-white/10 transition">
+                                    <i class="fas fa-download text-indigo-400"></i>
+                                    <p class="text-[8px] text-gray-400 mt-1">DB Yedek</p>
+                                </button>
+                                <button @click="exportResidentsCSV" class="p-2 bg-white/5 rounded text-center hover:bg-white/10 transition">
+                                    <i class="fas fa-file-export text-blue-400"></i>
+                                    <p class="text-[8px] text-gray-400 mt-1">CSV</p>
+                                </button>
+                                <label class="p-2 bg-white/5 rounded text-center hover:bg-white/10 transition cursor-pointer">
+                                    <i class="fas fa-file-import text-emerald-400"></i>
+                                    <p class="text-[8px] text-gray-400 mt-1">İçe Aktar</p>
+                                    <input type="file" class="hidden" accept=".csv" @change="uploadResidents">
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 2. Sütun: Kapı & Tabela & Alarm -->
+                    <div class="space-y-3">
+                        <!-- Kapı Tetikleme -->
+                        <div class="glass p-3 rounded-lg">
+                            <div class="flex justify-between items-center mb-2">
+                                <h4 class="text-xs font-bold text-white flex items-center gap-2"><i class="fas fa-door-open text-emerald-400"></i> Kapı Tetikleme</h4>
+                                <label class="relative inline-flex items-center cursor-pointer">
+                                    <input type="checkbox" v-model="settings.gate_trigger_enabled" @change="saveQuotaSettings" class="sr-only peer">
+                                    <div class="w-9 h-5 bg-gray-700 rounded-full peer peer-checked:bg-emerald-600 peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all"></div>
+                                </label>
+                            </div>
+                            <div v-if="gates.length > 0" class="space-y-2">
+                                <div class="flex gap-2">
+                                    <select v-model="selectedTestGate" class="neo-input flex-1 py-1.5 text-xs bg-[#151B28]">
+                                        <option v-for="g in gates" :value="g.id">{{ g.name }}</option>
+                                    </select>
+                                    <button @click="testSingleGate(selectedTestGate)" class="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-500 rounded text-xs text-white font-bold">
+                                        <i class="fas fa-bolt mr-1"></i>Test
+                                    </button>
+                                </div>
+                            </div>
+                            <p v-else class="text-[9px] text-gray-500">Kapı tanımlı değil</p>
+                            <p class="text-[9px] text-gray-500 mt-2">{{ settings.gate_trigger_enabled ? '✅ İzinli araç = Kapı açılır' : '❌ Otomatik açma kapalı' }}</p>
+                        </div>
+                        
+                        <!-- Tabela Ayarları -->
+                        <div class="glass p-3 rounded-lg">
+                            <h4 class="text-xs font-bold text-white mb-2 flex items-center gap-2"><i class="fas fa-tv text-purple-400"></i> Tabela / LED Panel</h4>
+                            <div class="space-y-2">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-[10px] text-gray-400 w-24">Ekranda kalma:</span>
+                                    <input type="number" v-model="settings.tabela_display_time" min="3" max="30" class="neo-input w-20 text-center py-1.5 text-sm" @change="saveQuotaSettings">
+                                    <span class="text-[10px] text-gray-500">saniye</span>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <span class="text-[10px] text-gray-400 w-24">Yenileme hızı:</span>
+                                    <input type="number" v-model="settings.tabela_refresh_rate" min="200" max="2000" step="100" class="neo-input w-20 text-center py-1.5 text-sm" @change="saveQuotaSettings">
+                                    <span class="text-[10px] text-gray-500">ms</span>
+                                </div>
+                                <a href="/tabela" target="_blank" class="block w-full bg-purple-600 hover:bg-purple-500 text-white text-xs py-2 text-center rounded font-bold mt-2">
+                                    <i class="fas fa-external-link-alt mr-1"></i> Tabela Ekranı Aç
+                                </a>
+                            </div>
+                        </div>
+                        
+                        <!-- Alarm Testi -->
+                        <div class="glass p-3 rounded-lg bg-red-500/5 border border-red-500/20">
+                            <h4 class="text-xs font-bold text-red-400 mb-2 flex items-center gap-2"><i class="fas fa-bell"></i> Alarm Sistemi</h4>
+                            <button @click="testAlarm" class="w-full bg-red-600 hover:bg-red-500 text-white text-xs py-2 rounded font-bold">
+                                <i class="fas fa-exclamation-triangle mr-1"></i> Alarm Test Et
+                            </button>
+                            <p class="text-[9px] text-gray-500 mt-2">Yasaklı araç tespit edildiğinde uyarı verir</p>
+                        </div>
+                    </div>
+                    
+                    <!-- 3. Sütun: ROI & Kamera Ayarları -->
+                    <div class="space-y-3">
+                        <div class="glass p-3 rounded-lg">
+                            <h4 class="text-xs font-bold text-white mb-2 flex items-center gap-2"><i class="fas fa-crop-alt text-green-400"></i> Plaka Okuma Alanı (ROI)</h4>
+                            <p class="text-[9px] text-gray-500 mb-2">Sadece belirlenen alanda plaka aranır. CPU tasarrufu sağlar.</p>
+                            
+                            <div class="flex gap-2 mb-2">
+                                <select v-model="roiCameraSlot" @change="loadCameraForROI" class="neo-input flex-1 py-1.5 text-xs bg-[#151B28]">
+                                    <option :value="null">-- Kamera Seçin --</option>
+                                    <option v-for="c in cameras" :value="c.slot">{{ c.name }} (Slot {{ c.slot }})</option>
+                                </select>
+                                <label class="flex items-center gap-2 text-[10px] text-gray-400 bg-black/30 px-3 rounded cursor-pointer">
+                                    <input type="checkbox" v-model="roiEnabled" class="accent-green-500 w-4 h-4">
+                                    <span>Aktif</span>
+                                </label>
+                            </div>
+                            
+                            <!-- Kamera Önizleme + ROI Çizim (Büyütüldü) -->
+                            <div class="relative bg-black rounded-lg overflow-hidden border-2" 
+                                 :class="roiEnabled ? 'border-green-500' : 'border-gray-700'"
+                                 style="aspect-ratio: 4/3; min-height: 240px;">
+                                <img v-if="roiCameraSlot" 
+                                     :src="'http://localhost:5001/video_feed/CAM-0' + roiCameraSlot + '?t=' + roiRefreshKey" 
+                                     class="w-full h-full object-contain" 
+                                     @error="handleRoiCamError">
+                                <div v-else class="w-full h-full flex items-center justify-center text-gray-600 flex-col gap-2">
+                                    <i class="fas fa-video text-3xl"></i>
+                                    <span class="text-xs">Kamera seçin</span>
+                                </div>
+                                
+                                <!-- ROI Çizim Alanı -->
+                                <div v-if="roiCameraSlot && roiEnabled" 
+                                     class="absolute inset-0 cursor-crosshair"
+                                     @mousedown.prevent="startROIDraw"
+                                     @mousemove.prevent="updateROIDraw"
+                                     @mouseup.prevent="endROIDraw"
+                                     @mouseleave="endROIDraw">
+                                    <div v-if="hasValidROI" class="absolute border-3 border-green-500 bg-green-500/20" :style="roiBoxStyle">
+                                        <div class="absolute -top-6 left-0 text-[10px] bg-green-600 text-white px-2 py-0.5 rounded font-bold">
+                                            OKUMA ALANI
+                                        </div>
+                                    </div>
+                                    <div v-if="isDrawingROI" class="absolute border-2 border-blue-500 bg-blue-500/30" :style="drawingBoxStyle"></div>
+                                    <!-- Grid çizgileri -->
+                                    <div class="absolute inset-0 pointer-events-none opacity-30">
+                                        <div class="absolute left-1/3 top-0 bottom-0 border-l border-white"></div>
+                                        <div class="absolute left-2/3 top-0 bottom-0 border-l border-white"></div>
+                                        <div class="absolute top-1/3 left-0 right-0 border-t border-white"></div>
+                                        <div class="absolute top-2/3 left-0 right-0 border-t border-white"></div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- ROI Kontrolleri -->
+                            <div class="flex items-center justify-between mt-2">
+                                <span class="text-[10px]" :class="hasValidROI ? 'text-green-400' : 'text-gray-500'">
+                                    {{ hasValidROI ? '✅ ' + Math.round((currentROI.x2-currentROI.x1) * (currentROI.y2-currentROI.y1) / 3072) + '% alan seçili' : '⬜ Mouse ile alan çizin' }}
+                                </span>
+                                <div class="flex gap-2">
+                                    <button @click="clearROI" class="px-3 py-1 bg-gray-700 hover:bg-gray-600 rounded text-[10px] text-white font-bold">
+                                        <i class="fas fa-eraser mr-1"></i>Temizle
+                                    </button>
+                                    <button @click="saveROI" :disabled="!hasValidROI" class="px-3 py-1 bg-green-600 hover:bg-green-500 disabled:opacity-50 disabled:cursor-not-allowed rounded text-[10px] text-white font-bold">
+                                        <i class="fas fa-save mr-1"></i>Kaydet
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Kamera Görüntü Ayarları -->
+                        <div class="glass p-3 rounded-lg" v-if="roiCameraSlot">
+                            <h4 class="text-xs font-bold text-white mb-3 flex items-center gap-2"><i class="fas fa-sliders-h text-blue-400"></i> Görüntü Ayarları</h4>
+                            <div class="space-y-3">
+                                <div>
+                                    <div class="flex justify-between items-center mb-1">
+                                        <span class="text-[10px] text-gray-400"><i class="fas fa-sun mr-1"></i> Parlaklık</span>
+                                        <span class="text-[10px] text-white font-mono">{{ camSettings.brightness }}</span>
+                                    </div>
+                                    <input type="range" v-model.number="camSettings.brightness" min="-50" max="50" class="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-blue-500">
+                                </div>
+                                <div>
+                                    <div class="flex justify-between items-center mb-1">
+                                        <span class="text-[10px] text-gray-400"><i class="fas fa-adjust mr-1"></i> Kontrast</span>
+                                        <span class="text-[10px] text-white font-mono">{{ Number(camSettings.contrast).toFixed(1) }}</span>
+                                    </div>
+                                    <input type="range" v-model.number="camSettings.contrast" min="0.5" max="2.0" step="0.1" class="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-purple-500">
+                                </div>
+                                <button @click="saveCamSettings" class="w-full py-2 bg-blue-600 hover:bg-blue-500 rounded text-xs text-white font-bold">
+                                    <i class="fas fa-save mr-1"></i> Görüntü Ayarlarını Kaydet
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Son Hareketler Barı - Sadece Panel Sayfasında -->
+        <div v-if="currentTab === 'dashboard'" class="absolute bottom-0 left-0 right-0 h-12 bg-[#0F172A] border-t border-white/10 flex items-center px-4 z-30 backdrop-blur-md shadow-lg">
+            <div class="text-[10px] font-bold text-indigo-400 uppercase tracking-widest mr-8 flex items-center gap-2 shrink-0">
+                <span class="relative flex h-2 w-2"><span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75"></span><span class="relative inline-flex rounded-full h-2 w-2 bg-indigo-500"></span></span>
+                SON HAREKETLER
+            </div>
+            <div class="flex-1 h-full relative overflow-hidden">
+                <transition name="slide-up" mode="out-in">
+                    <div v-if="lastLog" :key="lastLog.time + lastLog.plate" class="absolute inset-0 flex items-center justify-between px-2">
+                         <div class="flex items-center gap-4">
+                             <span class="text-white font-bold text-xl plate-font tracking-wider drop-shadow-md">{{ lastLog.plate }}</span>
+                             <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase border" 
+                                   :class="getGateBadgeClass(lastLog)">
+                                   {{ getGateStatusText(lastLog) }}
+                             </span>
+                             <span v-if="lastLog.quota_message" class="px-2 py-0.5 rounded text-[10px] font-bold bg-orange-500/20 text-orange-400 border border-orange-500/30">
+                                 ⚠️ {{ lastLog.quota_message }}
+                             </span>
+                         </div>
+                         <div class="flex items-center gap-4 text-xs text-gray-400">
+                             <div class="flex items-center gap-2"><i class="fas fa-user text-indigo-400"></i> <span class="text-white font-medium">{{ lastLog.owner || 'Tanımsız' }}</span></div>
+                             <div class="flex items-center gap-1" v-if="lastLog.direction">
+                                 <i :class="lastLog.direction === 'CIKIS' ? 'fas fa-arrow-up text-orange-400' : 'fas fa-arrow-down text-emerald-400'"></i>
+                                 <span class="text-[10px]">{{ lastLog.direction }}</span>
+                             </div>
+                             <div class="flex items-center gap-2"><i class="fas fa-clock text-indigo-400"></i> <span class="font-mono">{{ lastLog.timestamp || lastLog.time }}</span></div>
+                         </div>
+                    </div>
+                    <div v-else class="absolute inset-0 flex items-center text-gray-500 text-xs italic">Sistem İzleniyor...</div>
+                </transition>
+            </div>
+        </div>
+
+    </main>
+
+    <transition name="modal"><div v-if="showDetailModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md" @click.self="showDetailModal = false"><div class="glass p-8 rounded-2xl max-w-md w-full relative border border-white/10 shadow-2xl transform transition-all scale-100 bg-[#0F172A]"><button @click="showDetailModal = false" class="absolute top-4 right-4 text-gray-500 hover:text-white transition"><i class="fas fa-times text-xl"></i></button><div class="flex flex-col items-center text-center"><div class="w-full h-48 mb-6 overflow-hidden rounded-xl border border-white/10 bg-black relative group"><img v-if="selectedLog.image_path" :src="selectedLog.image_path" class="w-full h-full object-contain"><div v-else class="w-full h-full flex items-center justify-center text-gray-700"><i class="fas fa-video-slash text-4xl"></i></div></div><h2 class="text-5xl font-black text-white plate-font tracking-widest mb-3 drop-shadow-lg">{{ selectedLog.plate }}</h2><div class="flex gap-2 mb-8"><span class="px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-widest border" :class="getBadgeClass(selectedLog.status)">{{ selectedLog.status }}</span><span v-if="selectedLog.gate_opened" class="px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-widest bg-emerald-500 text-black border border-emerald-400">KAPI AÇILDI</span></div><div class="w-full bg-white/5 p-5 rounded-xl border border-white/5 text-left space-y-3"><div class="flex justify-between items-center border-b border-white/5 pb-2"><span class="text-xs text-gray-500 font-bold uppercase">Araç Sahibi</span><span class="text-sm text-white font-medium">{{ selectedLog.owner }}</span></div><div class="flex justify-between items-center border-b border-white/5 pb-2"><span class="text-xs text-gray-500 font-bold uppercase">Zaman</span><span class="text-sm text-blue-400 font-mono">{{ selectedLog.timestamp || selectedLog.time }}</span></div><div class="flex justify-between items-center"><span class="text-xs text-gray-500 font-bold uppercase">Kamera</span><span class="text-sm text-white">{{ selectedLog.camera }}</span></div></div></div></div></div></transition>
+    
+    <transition name="modal">
+        <div v-if="showBannedAlert" class="fixed inset-0 z-[100] flex items-center justify-center bg-red-600/20 backdrop-blur-lg" @click="showBannedAlert = false">
+            <div class="bg-red-950/90 p-10 rounded-3xl border-2 border-red-500 shadow-[0_0_100px_rgba(220,38,38,0.5)] text-center relative overflow-hidden">
+                <i class="fas fa-exclamation-triangle text-8xl text-red-500 mb-6 drop-shadow-lg"></i>
+                <h1 class="text-6xl font-black text-white mb-2 tracking-tighter">DİKKAT!</h1>
+                <p class="text-red-300 text-xl font-bold uppercase tracking-widest mb-8">Yasaklı Araç Tespiti</p>
+                <div class="bg-black/50 text-white text-5xl font-bold px-12 py-6 rounded-xl inline-block plate-font border border-red-500/50 shadow-inner">{{ bannedPlate }}</div>
+                <div class="mt-10"><button @click.stop="showBannedAlert = false" class="bg-white text-red-900 px-10 py-3 rounded-full font-bold hover:bg-gray-200 transition shadow-lg uppercase text-sm tracking-widest">Alarmı Sustur</button></div>
+            </div>
+        </div>
+    </transition>
+
+</div>
+
+<script>
+    const { createApp } = Vue
+    createApp({
+        data() {
+            return {
+                currentTab: 'dashboard', connected: false, logs: [], sysStats: {cpu:0, ram:0},
+                tabs: [{id:'dashboard',name:'Panel',icon:'fas fa-home'},{id:'sites',name:'Siteler',icon:'fas fa-city'},{id:'plates',name:'Sakin & Plaka',icon:'fas fa-users'},{id:'devices',name:'Cihazlar',icon:'fas fa-server'},{id:'settings',name:'Ayarlar',icon:'fas fa-cog'}],
+                sites: [], residents: [], gates: [], cameras: [], 
+                settings: {mode:'low', quota_enabled: false, quota_limit: 2, gate_trigger_enabled: true, tabela_display_time: 10, tabela_refresh_rate: 500, ocr_engine: 'easyocr'},
+                // ROI (Plaka Okuma Alanı)
+                roiCameraSlot: null, roiEnabled: false, roiRefreshKey: Date.now(), roiImageLoaded: false,
+                isDrawingROI: false, roiStartPos: {x:0, y:0}, roiEndPos: {x:0, y:0},
+                currentROI: {x1: null, y1: null, x2: null, y2: null},
+                camSettings: {brightness: 0, contrast: 1.0},
+                newSiteName:'', newBlockName:{}, newBlockCount:{}, editingSiteId: null, editingBlockIds: {},
+                gateName:'', gateIp:'', gateEndpoint:'/open', editingGateId:null, selectedTestGate: null,
+                camName:'', camType:'WEBCAM', camSource:'', camUser:'', camPass:'', camSlot:null, camGateId:null, camDirection:'GIRIS', editingCamId:null,
+                selectedSite:null, selectedBlock:null, resFlat:null, resName:'', resPhone:'', resPlates:[{plate:'', status:'IZINLI'}], editingId:null, 
+                searchQuery:'', filterSite:'', filterBlock:'', filterStatus:'',
+                showDetailModal: false, selectedLog: {}, showBannedAlert: false, bannedPlate: '', currentTime: ''
+            }
+        },
+        computed: {
+            pageTitle() { return this.tabs.find(t => t.id === this.currentTab)?.name || 'Panel'; },
+            lastLog() { return this.logs.length > 0 ? this.logs[0] : null; },
+            allowedCount() { return this.logs.filter(l => l.status === 'IZINLI').length; },
+            guestCount() { return this.logs.filter(l => l.status === 'MİSAFİR').length; },
+            bannedCount() { return this.logs.filter(l => l.status === 'YASAKLI').length; },
+            filteredResidents() { 
+                return this.residents.filter(r => {
+                    // Site filtresi
+                    if (this.filterSite && r.site_name !== this.filterSite) return false;
+                    // Blok filtresi
+                    if (this.filterBlock && r.block_name !== this.filterBlock) return false;
+                    // Durum filtresi
+                    if (this.filterStatus) {
+                        const hasStatus = r.plates.some(p => p.status === this.filterStatus);
+                        if (!hasStatus) return false;
+                    }
+                    // Metin araması (isim, telefon, plaka)
+                    if (this.searchQuery) {
+                        const q = this.searchQuery.toLowerCase();
+                        const matchName = r.name.toLowerCase().includes(q);
+                        const matchPhone = r.phone && r.phone.includes(q);
+                        const matchFlat = r.flat_number.toString().includes(q);
+                        const matchPlate = r.plates.some(p => p.plate.toLowerCase().includes(q));
+                        if (!matchName && !matchPhone && !matchFlat && !matchPlate) return false;
+                    }
+                    return true;
+                });
+            },
+            filterBlockOptions() {
+                if (!this.filterSite) {
+                    const blocks = new Set();
+                    this.sites.forEach(s => s.blocks.forEach(b => blocks.add(b.name)));
+                    return Array.from(blocks).sort();
+                }
+                const site = this.sites.find(s => s.name === this.filterSite);
+                return site ? site.blocks.map(b => b.name).sort() : [];
+            },
+            // Aktif kamera sayısı
+            activeCameraCount() {
+                return this.cameras.length;
+            },
+            // Dinamik kamera grid class'ı
+            cameraGridClass() {
+                const count = this.activeCameraCount;
+                if (count <= 1) return 'flex';
+                if (count === 2) return 'grid grid-cols-2 gap-3';
+                return 'grid grid-cols-2 grid-rows-2 gap-3';
+            },
+            // ROI kutusu için style
+            hasValidROI() {
+                return this.currentROI.x1 !== null && this.currentROI.x2 !== null;
+            },
+            roiBoxStyle() {
+                if (!this.hasValidROI) return {};
+                return {
+                    left: (this.currentROI.x1 / 640 * 100) + '%',
+                    top: (this.currentROI.y1 / 480 * 100) + '%',
+                    width: ((this.currentROI.x2 - this.currentROI.x1) / 640 * 100) + '%',
+                    height: ((this.currentROI.y2 - this.currentROI.y1) / 480 * 100) + '%'
+                };
+            },
+            drawingBoxStyle() {
+                if (!this.isDrawingROI) return {};
+                const x1 = Math.min(this.roiStartPos.x, this.roiEndPos.x);
+                const y1 = Math.min(this.roiStartPos.y, this.roiEndPos.y);
+                const w = Math.abs(this.roiEndPos.x - this.roiStartPos.x);
+                const h = Math.abs(this.roiEndPos.y - this.roiStartPos.y);
+                return { left: x1 + 'px', top: y1 + 'px', width: w + 'px', height: h + 'px' };
+            }
+        },
+        mounted() { this.connectWS(); this.fetchData(); setInterval(() => this.currentTime = new Date().toLocaleTimeString('tr-TR'), 1000); },
+        methods: {
+            handleCamError(e) { setTimeout(() => { e.target.src = e.target.src.split('?')[0] + "?" + Date.now(); }, 3000); },
+            getStatusColor(s) { if(s==='IZINLI') return 'border-l-emerald-500'; if(s==='YASAKLI' || s==='KOTA_DOLU') return 'border-l-red-500'; return 'border-l-yellow-500'; },
+            getBadgeClass(s) { if(s==='IZINLI') return 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'; if(s==='YASAKLI' || s==='KOTA_DOLU') return 'bg-red-500/20 text-red-400 border border-red-500/30'; return 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30'; },
+            getGateBadgeClass(log) { return log.gate_opened ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30' : 'bg-red-500/20 text-red-400 border-red-500/30'; },
+            getGateStatusText(log) { 
+                if (log.status === 'KOTA_DOLU') return 'KOTA DOLU'; 
+                return log.gate_opened ? 'GİRİŞ ONAYLANDI' : 'GİRİŞ REDDEDİLDİ'; 
+            },
+            showDetails(log) { this.selectedLog = log; this.showDetailModal = true; },
+            playAlarm() { const ctx = new (window.AudioContext||window.webkitAudioContext)(); const o = ctx.createOscillator(); o.type='square'; o.frequency.value=440; o.connect(ctx.destination); o.start(); setTimeout(()=>o.stop(), 500); },
+            testAlarm() { this.bannedPlate="TEST-34"; this.showBannedAlert=true; this.playAlarm(); },
+            clearFilters() { this.searchQuery = ''; this.filterSite = ''; this.filterBlock = ''; this.filterStatus = ''; },
+            // Kamera grid metodları
+            shouldShowCamera(slot) {
+                const count = this.activeCameraCount;
+                if (count === 0) return slot === 1; // Boş placeholder
+                const cam = this.cameras.find(c => c.slot === slot);
+                return !!cam || (count < 4 && slot <= Math.max(count, 1));
+            },
+            getCameraItemClass(slot) {
+                const count = this.activeCameraCount;
+                if (count <= 1) return 'w-full h-full';
+                return 'h-full w-full';
+            },
+            isCameraActive(slot) {
+                return this.cameras.some(c => c.slot === slot);
+            },
+            getCameraName(slot) {
+                const cam = this.cameras.find(c => c.slot === slot);
+                return cam ? cam.name : `CAM-0${slot}`;
+            },
+            // Yeni ROI metodları
+            startROIDraw(e) {
+                if (!this.roiEnabled) return;
+                const rect = e.currentTarget.getBoundingClientRect();
+                this.roiStartPos = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+                this.roiEndPos = { ...this.roiStartPos };
+                this.isDrawingROI = true;
+            },
+            updateROIDraw(e) {
+                if (!this.isDrawingROI) return;
+                const rect = e.currentTarget.getBoundingClientRect();
+                this.roiEndPos = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+            },
+            endROIDraw(e) {
+                if (!this.isDrawingROI) return;
+                this.isDrawingROI = false;
+                
+                const rect = e.currentTarget.getBoundingClientRect();
+                const scaleX = 640 / rect.width;
+                const scaleY = 480 / rect.height;
+                
+                const x1 = Math.round(Math.min(this.roiStartPos.x, this.roiEndPos.x) * scaleX);
+                const y1 = Math.round(Math.min(this.roiStartPos.y, this.roiEndPos.y) * scaleY);
+                const x2 = Math.round(Math.max(this.roiStartPos.x, this.roiEndPos.x) * scaleX);
+                const y2 = Math.round(Math.max(this.roiStartPos.y, this.roiEndPos.y) * scaleY);
+                
+                // Minimum boyut kontrolü
+                if (x2 - x1 > 50 && y2 - y1 > 30) {
+                    this.currentROI = { x1, y1, x2, y2 };
+                }
+            },
+            downloadBackup() { window.location.href = '/api/backup/download'; },
+            downloadTemplate() { window.location.href = '/api/export/template'; },
+            exportResidentsCSV() { window.location.href = '/api/export/residents'; },
+            async uploadResidents(event) {
+                const file = event.target.files[0];
+                if (!file) return;
+                const formData = new FormData();
+                formData.append('file', file);
+                const res = await fetch('/api/import/residents', {method: 'POST', body: formData});
+                const data = await res.json();
+                alert(data.message);
+                this.fetchData();
+            },
+            switchTab(tabId) {
+                this.currentTab = tabId;
+                // Ana sayfaya geçince kameraları yenile
+                if (tabId === 'dashboard') {
+                    this.$nextTick(() => this.refreshStreams());
+                }
+            },
+            async saveQuotaSettings() {
+                await fetch('/api/settings/quota', {
+                    method: 'POST', 
+                    headers: {'Content-Type':'application/json'}, 
+                    body: JSON.stringify({
+                        quota_enabled: this.settings.quota_enabled,
+                        quota_limit: this.settings.quota_limit,
+                        gate_trigger_enabled: this.settings.gate_trigger_enabled,
+                        tabela_display_time: this.settings.tabela_display_time,
+                        tabela_refresh_rate: this.settings.tabela_refresh_rate,
+                        ocr_engine: this.settings.ocr_engine
+                    })
+                });
+            },
+            async testGate() {
+                if (this.gates.length === 0) return alert("Tanımlı kapı yok!");
+                const gate = this.gates[0];
+                try {
+                    await fetch(`/api/gate/test/${gate.id}`, {method: 'POST'});
+                    alert(`${gate.name} tetiklendi!`);
+                } catch(e) {
+                    alert("Kapı tetiklenemedi: " + e.message);
+                }
+            },
+            async testSingleGate(gateId) {
+                try {
+                    const res = await fetch(`/api/gate/test/${gateId}`, {method: 'POST'});
+                    const data = await res.json();
+                    if (data.status === 'ok') {
+                        // Görsel feedback
+                        const btn = event.target;
+                        btn.innerHTML = '<i class="fas fa-check"></i>';
+                        setTimeout(() => btn.innerHTML = '<i class="fas fa-bolt mr-1"></i>Test', 1000);
+                    } else {
+                        alert(data.message);
+                    }
+                } catch(e) {
+                    alert("Hata: " + e.message);
+                }
+            },
+            // ROI Fonksiyonları
+            loadCameraForROI() {
+                if (!this.roiCameraSlot) return;
+                this.roiRefreshKey = Date.now();
+                this.roiImageLoaded = false;
+                this.loadROI();
+            },
+            handleRoiCamError(e) {
+                setTimeout(() => this.roiRefreshKey = Date.now(), 2000);
+            },
+            clearROI() {
+                this.currentROI = {x1: null, y1: null, x2: null, y2: null};
+            },
+            async saveROI() {
+                if (!this.roiCameraSlot) return alert("Kamera seçin!");
+                await fetch('/api/camera/roi', {
+                    method: 'POST',
+                    headers: {'Content-Type':'application/json'},
+                    body: JSON.stringify({
+                        slot: this.roiCameraSlot,
+                        roi: this.currentROI,
+                        enabled: this.roiEnabled
+                    })
+                });
+                alert("ROI kaydedildi!");
+            },
+            async loadROI() {
+                try {
+                    const res = await fetch(`/api/camera/roi/${this.roiCameraSlot}`);
+                    const data = await res.json();
+                    if (data.roi) {
+                        this.currentROI = data.roi;
+                        this.roiEnabled = data.enabled;
+                    }
+                } catch(e) {}
+            },
+            async saveCamSettings() {
+                if (!this.roiCameraSlot) return;
+                await fetch('/api/camera/settings', {
+                    method: 'POST',
+                    headers: {'Content-Type':'application/json'},
+                    body: JSON.stringify({
+                        slot: this.roiCameraSlot,
+                        brightness: this.camSettings.brightness,
+                        contrast: this.camSettings.contrast
+                    })
+                });
+            },
+            async fetchData() { 
+                try { 
+                    this.sites = await (await fetch('/api/sites')).json(); 
+                    this.residents = await (await fetch('/api/residents')).json(); 
+                    this.gates = await (await fetch('/api/gates')).json();
+                    if (this.gates.length > 0 && !this.selectedTestGate) this.selectedTestGate = this.gates[0].id;
+                    this.cameras = await (await fetch('/api/cameras')).json(); 
+                    const hist = await (await fetch('/api/history')).json(); 
+                    this.logs = hist.map(l => ({...l, time: l.timestamp || l.time})); 
+                    const set = await (await fetch('/api/settings')).json(); 
+                    this.settings.mode = set.mode || 'low';
+                    this.settings.quota_enabled = set.quota_enabled || false;
+                    this.settings.quota_limit = set.quota_limit || 2;
+                    this.settings.gate_trigger_enabled = set.gate_trigger_enabled !== false;
+                    this.settings.tabela_display_time = set.tabela_display_time || 10;
+                    this.settings.tabela_refresh_rate = set.tabela_refresh_rate || 500;
+                    this.settings.ocr_engine = set.ocr_engine || 'easyocr';
+                } catch(e) { console.error(e); } 
+            },
+            async saveSettings(mode) { 
+                this.settings.mode = mode; 
+                await fetch('/api/settings', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({mode:mode})}); 
+                // Kamera stream'lerini yenile
+                this.refreshStreams();
+                alert("Mod değişti! Kameralar yenileniyor...");
+            },
+            refreshStreams() {
+                // Tüm kamera görüntülerini zorla yenile
+                for (let i = 1; i <= 4; i++) {
+                    const img = document.getElementById('cam' + i);
+                    if (img) {
+                        const baseSrc = img.src.split('?')[0];
+                        img.src = '';
+                        setTimeout(() => {
+                            img.src = baseSrc + '?t=' + Date.now();
+                        }, 100);
+                    }
+                }
+            },
+            async addSite() { if(this.editingSiteId) { await fetch(`/api/sites/${this.editingSiteId}`, {method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify({name:this.newSiteName})}); this.editingSiteId=null; } else { if(!this.newSiteName) return; await fetch('/api/sites', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({name:this.newSiteName})}); } this.newSiteName = ''; this.fetchData(); },
+            startEditSite(site) { this.newSiteName = site.name; this.editingSiteId = site.id; },
+            cancelEditSite() { this.newSiteName = ''; this.editingSiteId = null; },
+            async deleteSite(id) { await fetch(`/api/sites/${id}`, {method:'DELETE'}); this.fetchData(); },
+            async saveBlock(siteId) { const name = this.newBlockName[siteId]; const count = this.newBlockCount[siteId]; if(!name) return; if(this.editingBlockIds[siteId]) { await fetch(`/api/blocks/${this.editingBlockIds[siteId]}`, {method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify({site_id:siteId, name:name, flat_count:count})}); delete this.editingBlockIds[siteId]; } else { await fetch('/api/blocks', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({site_id:siteId, name:name, flat_count:count || 10})}); } this.newBlockName[siteId] = ''; this.newBlockCount[siteId] = ''; this.fetchData(); },
+            startEditBlock(block, siteId) { this.newBlockName[siteId] = block.name; this.newBlockCount[siteId] = block.flat_count; this.editingBlockIds[siteId] = block.id; },
+            cancelEditBlock(siteId) { this.newBlockName[siteId] = ''; this.newBlockCount[siteId] = ''; delete this.editingBlockIds[siteId]; },
+            startEdit(res) { this.editingId = res.id; this.resName = res.name; this.resPhone = res.phone; this.resFlat = res.flat_number; const s = this.sites.find(s => s.name === res.site_name); if(s) { this.selectedSite = s; this.selectedBlock = s.blocks.find(b => b.id === res.block_id_real); } this.resPlates = JSON.parse(JSON.stringify(res.plates)); if(this.resPlates.length === 0) this.resPlates.push({plate:'', status:'IZINLI'}); this.currentTab = 'plates'; },
+            cancelEdit() { this.editingId = null; this.resName = ''; this.resPhone=''; this.resPlates = [{plate:'', status:'IZINLI'}]; this.resFlat = null; },
+            addPlateInput() { if(this.resPlates.length < 5) this.resPlates.push({plate:'', status:'IZINLI'}); },
+            async saveResident() { if(!this.selectedBlock || !this.resName) return alert("Eksik Bilgi!"); const payload = { block_id: this.selectedBlock.id, flat_number: this.resFlat, name: this.resName, phone: this.resPhone, plates: this.resPlates }; if (this.editingId) await fetch(`/api/residents/${this.editingId}`, {method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)}); else await fetch('/api/residents', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)}); this.cancelEdit(); this.fetchData(); },
+            async deleteResident(id) { if(confirm("Silinecek mi?")) { await fetch(`/api/residents/${id}`, {method:'DELETE'}); this.fetchData(); } },
+            startEditGate(g) { this.editingGateId = g.id; this.gateName = g.name; this.gateIp = g.ip_address; this.gateEndpoint = g.endpoint; },
+            cancelEditGate() { this.editingGateId = null; this.gateName = ''; this.gateIp = ''; this.gateEndpoint = '/open'; },
+            async saveGate() { const payload = {name:this.gateName, ip_address:this.gateIp, endpoint:this.gateEndpoint}; if(this.editingGateId) await fetch(`/api/gates/${this.editingGateId}`, {method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)}); else await fetch('/api/gates', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)}); this.cancelEditGate(); this.fetchData(); },
+            async deleteGate(id) { await fetch(`/api/gates/${id}`, {method:'DELETE'}); this.fetchData(); },
+            startEditCam(c) { this.editingCamId = c.id; this.camName = c.name; this.camType = c.type; this.camSource = c.source; this.camUser = c.rtsp_user; this.camPass = c.rtsp_pass; this.camSlot = c.slot; this.camGateId = c.gate_id; this.camDirection = c.direction || 'GIRIS'; },
+            cancelEditCam() { this.editingCamId = null; this.camName = ''; this.camType = 'WEBCAM'; this.camSource = ''; this.camUser=''; this.camPass=''; this.camSlot=null; this.camGateId=null; this.camDirection='GIRIS'; },
+            async saveCamera() { if (!this.camSlot) return alert("Slot seçmelisiniz!"); const payload = { name: this.camName, type: this.camType, source: this.camSource, rtsp_user: this.camUser, rtsp_pass: this.camPass, slot: this.camSlot, gate_id: this.camGateId, direction: this.camDirection }; if(this.editingCamId) await fetch(`/api/cameras/${this.editingCamId}`, {method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)}); else await fetch('/api/cameras', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)}); this.cancelEditCam(); this.fetchData(); },
+            async deleteCamera(id) { await fetch(`/api/cameras/${id}`, {method:'DELETE'}); this.fetchData(); },
+            isSlotOccupied(slot) { if (this.editingCamId) { return this.cameras.some(c => c.slot === slot && c.id !== this.editingCamId); } return this.cameras.some(c => c.slot === slot); },
+
+            connectWS() {
+                const ws = new WebSocket("ws://localhost:8000/ws");
+                ws.onopen = () => { this.connected = true; };
+                ws.onclose = () => { this.connected = false; setTimeout(this.connectWS, 2000); };
+                ws.onmessage = (e) => {
+                    const data = JSON.parse(e.data);
+                    if(data.type === 'sys_stats') { this.sysStats = data; return; }
+                    if(data.type === 'log') {
+                        const logData = {...data, time: data.time || data.timestamp};
+                        if(logData.status === 'YASAKLI') { 
+                            this.bannedPlate = logData.plate; 
+                            this.showBannedAlert = true; 
+                            this.playAlarm(); 
+                        }
+                        if (this.logs.length > 0 && this.logs[0].plate === logData.plate && this.logs[0].time === logData.time) return;
+                        this.logs.unshift(logData);
+                        if(this.logs.length > 50) this.logs.pop();
+                    }
+                };
+            }
+        }
+    }).mount('#app')
+</script>
+
+<script>
+    // ---------------------------------------------------------
+    // EVO SMART - OTO YAYIN TAZELEME MODÜLÜ
+    // Sorun: Menü değişince veya sekme değişince yayın donuyor.
+    // Çözüm: Sayfa tekrar odaklandığında yayınları zorla yenile.
+    // ---------------------------------------------------------
+
+    function refreshStreams() {
+        console.log(">> EvoSmart: Yayınlar tazeleniyor...");
+        
+        // Sayfadaki tüm resim etiketlerini bul
+        const images = document.querySelectorAll('img');
+
+        images.forEach((img) => {
+            // Sadece bizim kamera yayını olan resimleri seç
+            // (src içinde 'video_feed' geçenler)
+            if (img.src.includes('video_feed')) {
+                
+                // Mevcut adresi al (varsa eski ?t= parametresini temizle)
+                let cleanSrc = img.src.split('?')[0];
+                
+                // Adresin sonuna rastgele zaman damgası ekle
+                // Bu, tarayıcıyı "yeni resim" diye kandırır ve bağlantıyı tekrar açar.
+                img.src = cleanSrc + '?t=' + new Date().getTime();
+            }
+        });
+    }
+
+    // 1. Tarayıcı sekmesine geri dönüldüğünde çalıştır
+    document.addEventListener("visibilitychange", function() {
+        if (document.visibilityState === 'visible') {
+            refreshStreams();
+        }
+    });
+
+    // 2. Pencereye tıklandığında veya odaklanıldığında çalıştır
+    window.addEventListener("focus", refreshStreams);
+
+    // 3. Menüler arası geçişte (SPA yapısı varsa) bazen bu gerekir
+    // Fare sayfaya her girdiğinde kontrol etsin (Opsiyonel ama garantidir)
+    document.body.addEventListener("mouseenter", function() {
+        // Çok sık çalışmaması için ufak bir kontrol eklenebilir ama
+        // src değişimi sadece gerektiğinde bağlantıyı tetikler.
+        // refreshStreams(); // Gerekirse bu satırın başındaki // işaretini kaldır.
+    });
+
+</script>
+</body>
+</html>
