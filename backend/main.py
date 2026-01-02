@@ -317,99 +317,181 @@ def export_residents():
 
 @app.post("/api/import/residents")
 async def import_residents(file: UploadFile = File(...)):
-    """CSV dosyasından toplu veri yükler - Yeni format destekli"""
+    """Excel dosyasından toplu veri yükler - Format: Durum 1=İzinli, 0=Yasaklı"""
     try:
         content = await file.read()
-        decoded = content.decode('utf-8-sig').splitlines()
-        reader = csv.reader(decoded)
-        headers = next(reader, None)
+        filename = file.filename.lower()
         
         conn = sqlite3.connect(DB_PATH)
         c = conn.cursor()
         count = 0
         errors = []
         
-        for line_num, row in enumerate(reader, start=2):
-            try:
-                if len(row) < 5: 
-                    continue
-                
-                site_name = row[0].strip()
-                block_name = row[1].strip()
-                flat_num = row[2].strip()
-                name = row[3].strip()
-                phone = row[4].strip() if len(row) > 4 else ''
-                
-                if not site_name or not block_name or not name:
-                    continue
-                
-                # Plakaları ve durumları çıkar (yeni format: Plaka, Durum çiftleri)
-                plates_data = []
-                i = 5
-                while i < len(row) - 1:
-                    plate = row[i].strip().upper().replace(" ", "") if row[i] else ''
-                    status = row[i+1].strip().upper() if len(row) > i+1 and row[i+1] else 'IZINLI'
-                    if plate:
-                        # Durum validasyonu
-                        if status not in ['IZINLI', 'YASAKLI']:
-                            status = 'IZINLI'
-                        plates_data.append({'plate': plate, 'status': status})
-                    i += 2
-                
-                # Eski format desteği (sadece plakalar, durum yok)
-                if not plates_data and len(row) > 5:
-                    for p in row[5:]:
-                        plate = p.strip().upper().replace(" ", "")
-                        if plate and not any(s in plate for s in ['IZINLI', 'YASAKLI']):
-                            plates_data.append({'plate': plate, 'status': 'IZINLI'})
-
-                # 1. Siteyi Bul veya Oluştur
-                c.execute("SELECT id FROM sites WHERE name=?", (site_name,))
-                site = c.fetchone()
-                if not site:
-                    c.execute("INSERT INTO sites (name) VALUES (?)", (site_name,))
-                    site_id = c.lastrowid
-                else:
-                    site_id = site[0]
-                    
-                # 2. Bloğu Bul veya Oluştur
-                c.execute("SELECT id FROM blocks WHERE site_id=? AND name=?", (site_id, block_name))
-                block = c.fetchone()
-                if not block:
-                    c.execute("INSERT INTO blocks (site_id, name, flat_count) VALUES (?, ?, ?)", (site_id, block_name, 50))
-                    block_id = c.lastrowid
-                else:
-                    block_id = block[0]
-                    
-                # 3. Sakini Ekle veya Güncelle
-                c.execute("SELECT id FROM residents WHERE block_id=? AND flat_number=?", (block_id, flat_num))
-                res = c.fetchone()
-                if res:
-                    res_id = res[0]
-                    c.execute("UPDATE residents SET name=?, phone=? WHERE id=?", (name, phone, res_id))
-                else:
-                    c.execute("INSERT INTO residents (block_id, flat_number, name, phone) VALUES (?, ?, ?, ?)", (block_id, flat_num, name, phone))
-                    res_id = c.lastrowid
-                    
-                # 4. Plakaları Ekle (mevcut plakaları sil, yenilerini ekle)
-                c.execute("DELETE FROM plates WHERE resident_id=?", (res_id,))
-                for p_data in plates_data[:5]:  # Max 5 plaka
-                    c.execute("INSERT INTO plates (resident_id, plate, status) VALUES (?, ?, ?)", 
-                             (res_id, p_data['plate'], p_data['status']))
-                
-                count += 1
-                
-            except Exception as row_error:
-                errors.append(f"Satır {line_num}: {str(row_error)}")
+        # Excel veya CSV dosyasını oku
+        if filename.endswith(('.xlsx', '.xls')):
+            # Excel dosyası
+            wb = load_workbook(io.BytesIO(content), data_only=True)
+            ws = wb.active
             
+            rows = list(ws.iter_rows(min_row=2, values_only=True))  # İlk satır başlık
+            
+            for line_num, row in enumerate(rows, start=2):
+                try:
+                    if not row or len(row) < 5:
+                        continue
+                    
+                    site_name = str(row[0]).strip() if row[0] else ''
+                    block_name = str(row[1]).strip() if row[1] else ''
+                    flat_num = str(row[2]).strip() if row[2] else ''
+                    name = str(row[3]).strip() if row[3] else ''
+                    phone = str(row[4]).strip() if row[4] else ''
+                    
+                    if not site_name or not block_name or not name or site_name == 'None':
+                        continue
+                    
+                    # Plakaları çıkar (Excel format: Plaka, Durum çiftleri - Durum: 1/0)
+                    plates_data = []
+                    i = 5
+                    while i < len(row) - 1:
+                        plate_val = row[i] if i < len(row) else None
+                        status_val = row[i+1] if i+1 < len(row) else None
+                        
+                        plate = str(plate_val).strip().upper().replace(" ", "") if plate_val and str(plate_val) != 'None' else ''
+                        
+                        if plate:
+                            # Durum: 1=İzinli, 0=Yasaklı, veya metin IZINLI/YASAKLI
+                            if status_val is not None:
+                                if str(status_val) in ['1', '1.0', 'True', 'IZINLI', 'İZİNLİ']:
+                                    status = 'IZINLI'
+                                elif str(status_val) in ['0', '0.0', 'False', 'YASAKLI']:
+                                    status = 'YASAKLI'
+                                else:
+                                    status = 'IZINLI'  # Varsayılan
+                            else:
+                                status = 'IZINLI'
+                            
+                            plates_data.append({'plate': plate, 'status': status})
+                        i += 2
+                    
+                    # Veritabanı işlemleri
+                    # 1. Siteyi Bul veya Oluştur
+                    c.execute("SELECT id FROM sites WHERE name=?", (site_name,))
+                    site = c.fetchone()
+                    if not site:
+                        c.execute("INSERT INTO sites (name) VALUES (?)", (site_name,))
+                        site_id = c.lastrowid
+                    else:
+                        site_id = site[0]
+                    
+                    # 2. Bloğu Bul veya Oluştur
+                    c.execute("SELECT id FROM blocks WHERE site_id=? AND name=?", (site_id, block_name))
+                    block = c.fetchone()
+                    if not block:
+                        c.execute("INSERT INTO blocks (site_id, name, flat_count) VALUES (?, ?, ?)", (site_id, block_name, 50))
+                        block_id = c.lastrowid
+                    else:
+                        block_id = block[0]
+                    
+                    # 3. Sakini Ekle veya Güncelle
+                    c.execute("SELECT id FROM residents WHERE block_id=? AND flat_number=?", (block_id, flat_num))
+                    res = c.fetchone()
+                    if res:
+                        res_id = res[0]
+                        c.execute("UPDATE residents SET name=?, phone=? WHERE id=?", (name, phone, res_id))
+                    else:
+                        c.execute("INSERT INTO residents (block_id, flat_number, name, phone) VALUES (?, ?, ?, ?)", (block_id, flat_num, name, phone))
+                        res_id = c.lastrowid
+                    
+                    # 4. Plakaları Ekle
+                    c.execute("DELETE FROM plates WHERE resident_id=?", (res_id,))
+                    for p_data in plates_data[:5]:
+                        c.execute("INSERT INTO plates (resident_id, plate, status) VALUES (?, ?, ?)", 
+                                 (res_id, p_data['plate'], p_data['status']))
+                    
+                    count += 1
+                    
+                except Exception as row_error:
+                    errors.append(f"Satır {line_num}: {str(row_error)}")
+        
+        else:
+            # CSV desteği (geriye uyumluluk)
+            decoded = content.decode('utf-8-sig').splitlines()
+            reader = csv.reader(decoded)
+            headers = next(reader, None)
+            
+            for line_num, row in enumerate(reader, start=2):
+                try:
+                    if len(row) < 5:
+                        continue
+                    
+                    site_name = row[0].strip()
+                    block_name = row[1].strip()
+                    flat_num = row[2].strip()
+                    name = row[3].strip()
+                    phone = row[4].strip() if len(row) > 4 else ''
+                    
+                    if not site_name or not block_name or not name:
+                        continue
+                    
+                    plates_data = []
+                    i = 5
+                    while i < len(row) - 1:
+                        plate = row[i].strip().upper().replace(" ", "") if row[i] else ''
+                        status_raw = row[i+1].strip() if len(row) > i+1 and row[i+1] else '1'
+                        if plate:
+                            if status_raw in ['1', 'IZINLI', 'İZİNLİ']:
+                                status = 'IZINLI'
+                            elif status_raw in ['0', 'YASAKLI']:
+                                status = 'YASAKLI'
+                            else:
+                                status = 'IZINLI'
+                            plates_data.append({'plate': plate, 'status': status})
+                        i += 2
+                    
+                    # Veritabanı işlemleri (yukarıdaki ile aynı)
+                    c.execute("SELECT id FROM sites WHERE name=?", (site_name,))
+                    site = c.fetchone()
+                    if not site:
+                        c.execute("INSERT INTO sites (name) VALUES (?)", (site_name,))
+                        site_id = c.lastrowid
+                    else:
+                        site_id = site[0]
+                    
+                    c.execute("SELECT id FROM blocks WHERE site_id=? AND name=?", (site_id, block_name))
+                    block = c.fetchone()
+                    if not block:
+                        c.execute("INSERT INTO blocks (site_id, name, flat_count) VALUES (?, ?, ?)", (site_id, block_name, 50))
+                        block_id = c.lastrowid
+                    else:
+                        block_id = block[0]
+                    
+                    c.execute("SELECT id FROM residents WHERE block_id=? AND flat_number=?", (block_id, flat_num))
+                    res = c.fetchone()
+                    if res:
+                        res_id = res[0]
+                        c.execute("UPDATE residents SET name=?, phone=? WHERE id=?", (name, phone, res_id))
+                    else:
+                        c.execute("INSERT INTO residents (block_id, flat_number, name, phone) VALUES (?, ?, ?, ?)", (block_id, flat_num, name, phone))
+                        res_id = c.lastrowid
+                    
+                    c.execute("DELETE FROM plates WHERE resident_id=?", (res_id,))
+                    for p_data in plates_data[:5]:
+                        c.execute("INSERT INTO plates (resident_id, plate, status) VALUES (?, ?, ?)", 
+                                 (res_id, p_data['plate'], p_data['status']))
+                    
+                    count += 1
+                    
+                except Exception as row_error:
+                    errors.append(f"Satır {line_num}: {str(row_error)}")
+        
         conn.commit()
         conn.close()
         
-        message = f"{count} kayıt başarıyla aktarıldı."
+        message = f"✅ {count} kayıt başarıyla aktarıldı."
         if errors:
-            message += f" ({len(errors)} satırda hata)"
+            message += f" ⚠️ ({len(errors)} satırda hata)"
         
-        return {"status": "ok", "message": message, "errors": errors[:10]}  # Max 10 hata göster
+        return {"status": "ok", "message": message, "errors": errors[:10]}
         
     except Exception as e:
         return {"status": "error", "message": f"Hata: {str(e)}"}
