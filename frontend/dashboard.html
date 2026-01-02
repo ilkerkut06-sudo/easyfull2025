@@ -606,6 +606,8 @@
                 tabs: [{id:'dashboard',name:'Panel',icon:'fas fa-home'},{id:'sites',name:'Siteler',icon:'fas fa-city'},{id:'plates',name:'Sakin & Plaka',icon:'fas fa-users'},{id:'devices',name:'Cihazlar',icon:'fas fa-server'},{id:'settings',name:'Ayarlar',icon:'fas fa-cog'}],
                 sites: [], residents: [], gates: [], cameras: [], 
                 settings: {mode:'low', quota_enabled: false, quota_limit: 2, gate_trigger_enabled: true, tabela_display_time: 10, tabela_refresh_rate: 500, ocr_engine: 'easyocr'},
+                // OCR Durumu
+                ocrStatus: {easyocr_status: 'loading', paddle_status: 'loading', paddle_models_ready: false, total_reads: 0, easyocr_reads: 0, paddle_reads: 0},
                 // ROI (Plaka Okuma Alanı)
                 roiCameraSlot: null, roiEnabled: false, roiRefreshKey: Date.now(), roiImageLoaded: false,
                 isDrawingROI: false, roiStartPos: {x:0, y:0}, roiEndPos: {x:0, y:0},
