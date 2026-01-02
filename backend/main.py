@@ -148,26 +148,67 @@ async def restore_backup(file: UploadFile = File(...)):
 
 @app.get("/api/export/template")
 def get_template():
-    """Örnek CSV şablonu oluşturur - Yeni format: Plaka ve Durum çiftleri"""
-    output = io.StringIO()
-    writer = csv.writer(output)
-    # Header - Yeni format
-    writer.writerow(['Site Adi', 'Blok Adi', 'Daire No', 'Ad Soyad', 'Telefon', 
-                     'Plaka1', 'Durum1', 'Plaka2', 'Durum2', 'Plaka3', 'Durum3', 
-                     'Plaka4', 'Durum4', 'Plaka5', 'Durum5'])
-    # Örnek Veri
-    writer.writerow(['Güneş Sitesi', 'A Blok', '10', 'Ahmet Yılmaz', '05551234567', 
-                     '06ABC123', 'IZINLI', '34XYZ99', 'IZINLI', '', '', '', '', '', ''])
-    writer.writerow(['Güneş Sitesi', 'B Blok', '5', 'Mehmet Demir', '05559876543', 
-                     '34ABC456', 'IZINLI', '06DEF789', 'YASAKLI', '', '', '', '', '', ''])
+    """Excel şablonu oluşturur - Format: Durum 1=İzinli, 0=Yasaklı"""
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Sakinler"
     
+    # Başlık stilleri
+    header_font = Font(bold=True, color="FFFFFF", size=11)
+    header_fill = PatternFill(start_color="4472C4", end_color="4472C4", fill_type="solid")
+    header_alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+    thin_border = Border(
+        left=Side(style='thin'), right=Side(style='thin'),
+        top=Side(style='thin'), bottom=Side(style='thin')
+    )
+    
+    # Başlıklar
+    headers = ['Site Adı', 'Blok Adı', 'Daire No', 'Ad Soyad', 'Telefon', 
+               'Plaka1', 'Durum1', 'Plaka2', 'Durum2', 'Plaka3', 'Durum3', 
+               'Plaka4', 'Durum4', 'Plaka5', 'Durum5']
+    
+    for col, header in enumerate(headers, 1):
+        cell = ws.cell(row=1, column=col, value=header)
+        cell.font = header_font
+        cell.fill = header_fill
+        cell.alignment = header_alignment
+        cell.border = thin_border
+    
+    # Örnek veriler (Durum: 1=İzinli, 0=Yasaklı)
+    sample_data = [
+        ['Güneş Sitesi', 'A Blok', 10, 'Ahmet Yılmaz', '05551234567', 
+         '06ABC123', 1, '34XYZ99', 1, '', '', '', '', '', ''],
+        ['Güneş Sitesi', 'B Blok', 5, 'Mehmet Demir', '05559876543', 
+         '34ABC456', 1, '06DEF789', 0, '', '', '', '', '', ''],
+    ]
+    
+    data_alignment = Alignment(horizontal="center", vertical="center")
+    for row_idx, row_data in enumerate(sample_data, 2):
+        for col_idx, value in enumerate(row_data, 1):
+            cell = ws.cell(row=row_idx, column=col_idx, value=value)
+            cell.border = thin_border
+            cell.alignment = data_alignment
+    
+    # Sütun genişlikleri
+    column_widths = [15, 12, 10, 20, 15, 12, 8, 12, 8, 12, 8, 12, 8, 12, 8]
+    for i, width in enumerate(column_widths, 1):
+        ws.column_dimensions[get_column_letter(i)].width = width
+    
+    # Açıklama satırı
+    ws.cell(row=5, column=1, value="📌 NOT: Durum sütunları için 1=İzinli, 0=Yasaklı kullanın")
+    ws.merge_cells('A5:O5')
+    ws.cell(row=5, column=1).font = Font(italic=True, color="FF0000", size=10)
+    
+    # Excel'i byte olarak kaydet
+    output = io.BytesIO()
+    wb.save(output)
     output.seek(0)
-    mem = io.BytesIO()
-    mem.write(output.getvalue().encode('utf-8-sig'))
-    mem.seek(0)
     
-    return Response(mem.getvalue(), media_type='text/csv', 
-                   headers={"Content-Disposition": "attachment; filename=sakinler_sablon.csv"})
+    return Response(
+        output.getvalue(), 
+        media_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        headers={"Content-Disposition": "attachment; filename=sakinler_sablon.xlsx"}
+    )
 
 @app.get("/api/export/residents")
 def export_residents():
