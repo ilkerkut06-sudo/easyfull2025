@@ -326,7 +326,33 @@
                                     <i class="fas fa-check mr-1" v-if="settings.ocr_engine==='paddleocr'"></i>PaddleOCR
                                 </button>
                             </div>
-                            <p class="text-[9px] text-gray-500">{{ settings.ocr_engine==='paddleocr' ? '⚡ Hızlı, düşük CPU kullanımı' : '🎯 Yüksek doğruluk, daha fazla CPU' }}</p>
+                            <!-- OCR Durum Paneli -->
+                            <div class="bg-black/30 p-2 rounded-lg border border-white/10 mt-2">
+                                <div class="flex justify-between items-center mb-1">
+                                    <span class="text-[9px] text-gray-400">EasyOCR:</span>
+                                    <span class="text-[9px] font-bold" :class="ocrStatus.easyocr_status==='ready'?'text-green-400':'text-yellow-400'">
+                                        {{ ocrStatus.easyocr_status === 'ready' ? '✅ Hazır' : '⏳ ' + ocrStatus.easyocr_status }}
+                                    </span>
+                                </div>
+                                <div class="flex justify-between items-center mb-1">
+                                    <span class="text-[9px] text-gray-400">PaddleOCR:</span>
+                                    <span class="text-[9px] font-bold" :class="ocrStatus.paddle_status==='ready'?'text-green-400':ocrStatus.paddle_status.includes('error')?'text-red-400':'text-yellow-400'">
+                                        {{ ocrStatus.paddle_status === 'ready' ? '✅ Hazır' : ocrStatus.paddle_status.includes('error') ? '❌ Hata' : '⏳ ' + ocrStatus.paddle_status }}
+                                    </span>
+                                </div>
+                                <div class="flex justify-between items-center pt-1 border-t border-white/10">
+                                    <span class="text-[9px] text-gray-400">Toplam Okuma:</span>
+                                    <span class="text-[9px] font-mono text-white">{{ ocrStatus.total_reads || 0 }}</span>
+                                </div>
+                                <div class="flex justify-between items-center">
+                                    <span class="text-[9px] text-gray-400">Easy / Paddle:</span>
+                                    <span class="text-[9px] font-mono">
+                                        <span class="text-cyan-400">{{ ocrStatus.easyocr_reads || 0 }}</span> / 
+                                        <span class="text-orange-400">{{ ocrStatus.paddle_reads || 0 }}</span>
+                                    </span>
+                                </div>
+                            </div>
+                            <p class="text-[9px] text-gray-500 mt-2">{{ settings.ocr_engine==='paddleocr' ? '⚡ Hızlı, düşük CPU kullanımı' : '🎯 Yüksek doğruluk, daha fazla CPU' }}</p>
                         </div>
                         
                         <!-- Otopark Kota -->
